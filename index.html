@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="photo-room-splat-base" content="./">
+  <title>照片展厅</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./story.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","@sparkjsdev/spark":"./vendor/spark.module.min.js"}}</script>
+</head>
+<body>
+  <main id="app" hidden>
+    <canvas id="view" aria-label="第一人称 3D 照片展厅"></canvas>
+    <header>
+      <div class="identity"><span class="mark" aria-hidden="true"></span><h1>自选记忆</h1></div>
+      <a id="mode-back" href="./" aria-label="返回模式选择"><span aria-hidden="true">←</span> 返回首页</a>
+      <button id="upload" type="button" title="也可以将照片拖入窗口"><span aria-hidden="true">＋</span> 上传照片</button>
+      <div id="background" role="group" aria-label="空间背景" title="按 B 切换背景">
+        <button type="button" data-mode="adaptive" aria-pressed="true">自适应</button>
+        <button type="button" data-mode="black" aria-pressed="false">纯黑</button>
+        <kbd aria-hidden="true">B</kbd>
+        <span id="environment-description" hidden></span>
+      </div>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+    </header>
+    <div id="crosshair" aria-hidden="true"></div>
+    <section id="panel" aria-label="照片操作">
+      <div class="gallery-caption">
+        <h2 id="photo-name">山间湖畔</h2>
+        <div id="status" role="status" aria-live="polite">正在载入示例…</div>
+      </div>
+      <button id="enter" type="button" disabled>走进照片 <span aria-hidden="true">↗</span></button>
+    </section>
+    <div id="drop" hidden><div>松开鼠标，放入照片<small>JPG、PNG、WebP 或 AVIF · 32 MB 以内</small></div></div>
+    <footer><div id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 <i></i> 拖动鼠标环顾</div><button id="back" type="button" hidden>返回展厅 <kbd>Esc</kbd></button></footer>
+  </main>
+<canvas id="menu-room" aria-hidden="true" hidden></canvas>
+<section id="mode-menu" class="story-screen" aria-labelledby="menu-title" hidden>
+  <div class="menu-content">
+    <p class="story-kicker menu-identity"><span class="mark" aria-hidden="true"></span>照片展厅</p>
+    <h1 id="menu-title">走进照片</h1>
+    <nav aria-label="选择模式">
+      <a id="menu-start" class="story-primary" href="?mode=story" aria-labelledby="menu-story-label" aria-describedby="menu-story-description">
+        <span class="menu-option"><span id="menu-story-label">开始游戏</span><small id="menu-story-description">从三张旧照片找回一段记忆</small></span>
+        <span class="menu-arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="story-secondary" href="?mode=memory" aria-labelledby="menu-memory-label" aria-describedby="menu-memory-description">
+        <span class="menu-option"><span id="menu-memory-label">自选记忆</span><small id="menu-memory-description">上传自己的照片，走进去看看</small></span>
+        <span class="menu-arrow" aria-hidden="true">→</span>
+      </a>
+    </nav>
+  </div>
+</section>
+<section id="story-prologue" class="story-screen" aria-label="故事序言" hidden>
+  <div class="prologue-content">
+    <article class="prologue-page" tabindex="-1" hidden>
+      <h2>独居与记忆</h2>
+      <p>独居老人，是一个人生活的长者。按中国第七次人口普查相关研究的口径估算，2020 年约有 <strong>3000 万</strong>名 65 岁及以上的老人独居。其中约一半生活在乡村。</p>
+      <p>阿尔茨海默病会逐渐影响记忆与思考能力，多数患者在 65 岁后发病。2020 年发表的一项全国研究估计，中国 60 岁及以上人群中约有 <strong>983 万</strong>名患者。</p>
+      <div class="prologue-sources" aria-label="数据来源">
+        <a href="https://rkyj.ruc.edu.cn/CN/article/downloadArticleFile.do?attachType=PDF&amp;id=3859" target="_blank" rel="noopener">《人口研究》· 七普分析</a>
+        <a href="https://www.sciencedirect.com/science/article/pii/S2468266720301857" target="_blank" rel="noopener">《柳叶刀·公共卫生》· 全国研究</a>
+        <a href="https://www.nia.nih.gov/health/alzheimers-and-dementia/alzheimers-disease-fact-sheet" target="_blank" rel="noopener">美国国立老龄研究所</a>
+      </div>
+    </article>
+    <article class="prologue-page" tabindex="-1" hidden>
+      <h2>照片如何变成空间</h2>
+      <p>三维高斯泼溅用许多带颜色和透明度的点来表示一个场景。每个点都有自己的位置、大小和朝向。你移动时，近处和远处的景物以不同的幅度在眼前移动，于是形成视差，让人感觉到景物的远近。</p>
+      <p>在照片展厅里，SHARP 从单张照片估算这些点。打开照片，你就能走几步，从原来拍不到的角度看看熟悉的地方。</p>
+      <div class="prologue-sources" aria-label="技术来源">
+        <a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/" target="_blank" rel="noopener">3D Gaussian Splatting</a>
+        <a href="https://apple-aiml-research.github.io/ml-sharp/" target="_blank" rel="noopener">SHARP</a>
+      </div>
+    </article>
+    <article class="prologue-page" tabindex="-1" hidden>
+      <h2>请打开声音游玩</h2>
+      <p>调到舒适的音量。建议戴上耳机，留意回忆里的声音。</p>
+    </article>
+    <button id="prologue-next" type="button" hidden>按任意键继续 <span aria-hidden="true">→</span></button>
+  </div>
+</section>
+<div id="story-cut" aria-hidden="true" hidden></div>
+<audio id="story-bgm" preload="auto" loop></audio>
+<main id="story-ui" hidden>
+  <a id="story-leave" href="./"><span aria-hidden="true">←</span> 返回首页</a>
+  <section id="story-album" class="story-screen" aria-labelledby="album-title" hidden>
+    <div class="album-content">
+      <p class="story-kicker" id="album-chapter">第一章</p>
+      <h2 id="album-title">回家</h2>
+      <p class="story-premise">你是一位患有阿尔茨海默病的独居老人。车祸出院后，你在家翻出了几张旧照片。</p>
+      <div class="album-photos">
+        <button type="button" id="story-street" class="album-photo" aria-label="走进老家的街道">
+          <img src="./story/street.jpg" alt=""><span>老街</span>
+        </button>
+        <button type="button" id="story-park" class="album-photo" aria-label="查看公园的小路照片">
+          <img src="./story/park-path.jpg" alt=""><span>公园小路</span>
+        </button>
+        <button type="button" id="story-black" class="album-photo" aria-label="查看漆黑的照片">
+          <span class="black-print" aria-hidden="true"></span><span>黑色照片</span>
+        </button>
+      </div>
+      <p id="story-thought" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+  <div id="story-loading" class="story-screen story-loading" role="status" hidden></div>
+  <canvas id="story-transition" aria-hidden="true" hidden></canvas>
+  <div id="story-flash" aria-hidden="true"></div>
+  <section id="story-scene-ui" aria-label="回忆中的操作" hidden>
+    <button id="story-pickup" type="button" hidden>捡起照片 <kbd>E</kbd></button>
+    <button id="ending-table" type="button" hidden>拿起照片 <kbd>E</kbd></button>
+    <p id="story-controls"><span class="story-key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>移动</span><i aria-hidden="true"></i><span>拖动鼠标环顾</span></p>
+    <p id="story-dialogue" aria-live="polite" hidden></p>
+    <p id="story-subtitle" aria-live="polite" hidden></p>
+  </section>
+  <section id="story-found" class="story-screen story-empty" aria-label="捡起的照片" hidden>
+    <button id="story-home" type="button" class="album-photo" aria-label="走进家里的照片">
+      <img src="./story/home.jpg" alt="傍晚家里的饭桌"><span>走进照片 ↗</span>
+    </button>
+    <p id="story-found-status" role="status"></p>
+  </section>
+  <section id="ending-note" class="story-screen" aria-label="桌上的纸质照片" hidden>
+    <div class="ending-note-content">
+      <div id="ending-print" class="ending-print" data-facing="front">
+        <div class="ending-print-face ending-front">
+          <img src="./story/park-path.jpg" alt="父母站在公园小路尽头">
+        </div>
+        <div class="ending-print-face ending-back">
+          <p id="ending-writing" hidden>
+            <span>爸爸和妈妈。</span>
+            <span>他们叫我过去，站在中间。</span>
+          </p>
+        </div>
+      </div>
+      <p id="ending-note-thought" role="status"></p>
+      <button id="ending-note-action" type="button" class="story-primary">翻过照片 <kbd>E</kbd></button>
+    </div>
+  </section>
+  <section id="ending-revisit" class="story-screen" aria-labelledby="ending-revisit-title" hidden>
+    <div class="album-content ending-revisit-content">
+      <h2 id="ending-revisit-title">再回去一趟吧</h2>
+      <div class="album-photos ending-photos">
+        <button type="button" id="ending-street" class="album-photo" aria-label="再走进老街">
+          <img src="./story/street.jpg" alt=""><span>老街</span>
+        </button>
+        <button type="button" id="ending-park" class="album-photo" aria-label="再走进公园">
+          <img src="./story/park-path.jpg" alt=""><span>公园小路</span>
+        </button>
+      </div>
+      <p id="ending-memory-thought" role="status"></p>
+    </div>
+  </section>
+  <section id="story-credits" class="story-screen" aria-labelledby="credits-title" hidden>
+    <div id="credits-scroll" class="credits-scroll" tabindex="-1">
+      <div class="film-credits">
+        <section class="credits-row" aria-labelledby="credits-title">
+          <figure class="credits-image">
+            <img src="./story/credits-rural-courtyard.jpg" width="1600" height="1067" decoding="async" alt="江苏南通的乡村院落里，一位老人站在门口">
+            <figcaption>江苏南通 · 老人生活纪实配图<br><a href="https://unsplash.com/photos/old-man-in-a-rural-courtyard-with-chicken-and-laundry-Q_0jfelRY8Y" target="_blank" rel="noopener noreferrer">摄影 krzhck</a> · <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer">Unsplash 许可</a></figcaption>
+          </figure>
+          <article class="credits-content">
+            <h2 id="credits-title" tabindex="-1">照片之外</h2>
+            <dl class="credits-stats">
+              <div>
+                <dt>中国独居老人</dt>
+                <dd><strong>约 3000 万</strong><span>16.24%</span></dd>
+                <dd class="credits-detail">据 2020 年第七次人口普查估算，单人独居约占家庭户内 65 岁及以上老人的 16.24%。</dd>
+              </div>
+            </dl>
+            <p class="credits-copy">故事里的老人是虚构人物。接下来两段经历来自公开采访。片尾照片记录的是老年人的日常，受访者的照片见原报道。</p>
+            <div class="credits-sources">
+              <p><a href="https://rkyj.ruc.edu.cn/CN/Y2024/V48/I4/33" target="_blank" rel="noopener noreferrer">七普分析 · 中国独居老年人口</a></p>
+            </div>
+          </article>
+        </section>
+        <section class="credits-row" aria-labelledby="credits-album">
+          <figure class="credits-image">
+            <img src="./story/credits-doorway.jpg" width="1600" height="1173" decoding="async" alt="一位老人坐在门前小憩">
+            <figcaption>中国 · 老人生活纪实配图<br><a href="https://unsplash.com/photos/an-elderly-man-naps-in-front-of-a-door-7hRnzInTfm4" target="_blank" rel="noopener noreferrer">摄影 Evgeny Matveev</a> · <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer">Unsplash 许可</a></figcaption>
+          </figure>
+          <article class="credits-content">
+            <p class="credits-kicker">采访摘编 · 聂达信</p>
+            <h3 id="credits-album">一本厚厚的相册</h3>
+            <p class="credits-copy">记者去看望聂达信时，他翻开一本厚相册，一张张介绍照片是在哪儿拍的。年轻时，他在南昌客车厂当钳工，常到外地出差。那些照片里有他到过的地方，也有和家人一起出游的回忆。</p>
+            <p class="credits-copy">老伴去世后，他一个人住。院里有间小工作间，他还会做些小玩意儿给邻居家的孩子看。老邻居也常到院子里和他聊天、看花。</p>
+            <div class="credits-sources">
+              <p><a href="https://m.thepaper.cn/newsDetail_forward_17808403" target="_blank" rel="noopener noreferrer">阅读原报道《视界 | 空巢老人聂达信》</a></p>
+            </div>
+          </article>
+        </section>
+        <section class="credits-row" aria-labelledby="credits-greeting">
+          <figure class="credits-image">
+            <img src="./story/credits-yibin.jpg" width="1600" height="1067" decoding="async" alt="四川宜宾街边，一位穿格纹上衣的老人笑着看向镜头">
+            <figcaption>四川宜宾 · 老人生活纪实配图<br><a href="https://unsplash.com/photos/elderly-asian-woman-smiling-on-a-paved-road-aDjvKchipOw" target="_blank" rel="noopener noreferrer">摄影 Fenghua</a> · <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer">Unsplash 许可</a></figcaption>
+          </figure>
+          <article class="credits-content">
+            <p class="credits-kicker">采访摘编 · 朱锦沁</p>
+            <h3 id="credits-greeting">每天发一张早安图</h3>
+            <p class="credits-copy">接受《新京报》采访时，朱锦沁 86 岁，独自生活。她每天拍下自己种的花草，在照片上写下问候和日期，再把图发给朋友。</p>
+            <p class="credits-copy">有位老同学几天没看见她发微信，就会着急。对他们来说，收到一张早安图，就知道老朋友今天还好。她也托人找过断了联系的老同事。大家住在不同地方，找到彼此后还能在网上聊聊家常。</p>
+            <div class="credits-sources">
+              <p><a href="https://m.bjnews.com.cn/detail/1698016830169281.html" target="_blank" rel="noopener noreferrer">阅读原报道《86岁网红奶奶朱锦沁：网络中的独居生活》</a></p>
+            </div>
+          </article>
+        </section>
+        <section class="credits-row" aria-labelledby="credits-disease">
+          <figure class="credits-image">
+            <img src="./story/credits-zhenjiang.jpg" width="1200" height="1800" decoding="async" alt="江苏镇江的传统院落里，一位老人站在柱子旁">
+            <figcaption>江苏镇江 · 老人生活纪实配图<br><a href="https://www.pexels.com/photo/elderly-man-in-traditional-chinese-courtyard-29081703/" target="_blank" rel="noopener noreferrer">摄影 徐 春春但行好事 莫问前程</a> · <a href="https://www.pexels.com/license/" target="_blank" rel="noopener noreferrer">Pexels 许可</a></figcaption>
+          </figure>
+          <article class="credits-content">
+            <h3 id="credits-disease">认识阿尔茨海默病</h3>
+            <p class="credits-copy">阿尔茨海默病是一种逐渐进展的脑部疾病，也是痴呆最常见的病因。它会逐步影响记忆、思考和语言。有人会反复问同一个问题，有人会在熟悉的地方迷路，或发现付账、做饭这类原本熟悉的事越来越费力。</p>
+            <p class="credits-copy">记忆和思考的变化可能有多种原因。如果反复出现、越来越明显，或已经影响日常生活，可以请医生评估。就诊时可以带上最近发生的具体例子。</p>
+            <dl class="credits-stats">
+              <div>
+                <dt>中国 60 岁及以上阿尔茨海默病患者</dt>
+                <dd><strong>约 983 万</strong><span>3.9%</span></dd>
+                <dd class="credits-detail">2020 年发表的全国研究估计，经年龄、性别调整后的患病率为 3.9%。这项研究统计的是患病情况，片尾开头的数字统计的是居住方式。</dd>
+              </div>
+            </dl>
+            <div class="credits-sources">
+              <p><a href="https://pubmed.ncbi.nlm.nih.gov/33271079/" target="_blank" rel="noopener noreferrer">全国患病率研究</a> · <a href="https://www.nia.nih.gov/health/alzheimers-and-dementia/alzheimers-disease-fact-sheet" target="_blank" rel="noopener noreferrer">美国国家老龄研究所 · 疾病介绍</a></p>
+            </div>
+          </article>
+        </section>
+        <section class="credits-row" aria-labelledby="credits-together">
+          <figure class="credits-image">
+            <img src="./story/credits-shanghai.jpg" width="1200" height="1800" decoding="async" alt="上海的公园里，一位老人微笑着看向镜头">
+            <figcaption>上海 · 老人生活纪实配图<br><a href="https://unsplash.com/photos/a-woman-with-a-smile-on-her-face-opUpBPqLeYw" target="_blank" rel="noopener noreferrer">摄影 Maud Beauregard</a> · <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer">Unsplash 许可</a></figcaption>
+          </figure>
+          <article class="credits-content">
+            <h3 id="credits-together">坐下来，陪他们看一会儿</h3>
+            <p class="credits-copy">一起翻相册时，可以先说说照片中的名字和地点。一次问一个简单的问题，留一点时间等回答。对方一时找不到词，就听他说完，也可以换个说法接下去聊。</p>
+            <p class="credits-copy">如果家里有独居的老人，可以跟他们商量一个方便的联系时间。对独居的早期痴呆患者，也可以一起把常用号码放在容易找到的地方，约好需要帮忙时联系谁。</p>
+            <p class="credits-message">下次翻到一张旧照片，试着问一句：“那天后来呢？”</p>
+            <div class="credits-sources">
+              <p><a href="https://www.nia.nih.gov/health/alzheimers-changes-behavior-and-communication/communicating-someone-who-has-alzheimers" target="_blank" rel="noopener noreferrer">和阿尔茨海默病患者交流</a> · <a href="https://www.nia.nih.gov/health/alzheimers-and-dementia/tips-living-alone-early-stage-dementia" target="_blank" rel="noopener noreferrer">早期痴呆患者的独居支持</a></p>
+            </div>
+          </article>
+        </section>
+      </div>
+    </div>
+    <nav class="credits-controls" aria-label="片尾播放控制">
+      <button id="credits-toggle" type="button">暂停片尾</button>
+      <a class="credits-exit" href="./"><span aria-hidden="true">←</span> 返回首页</a>
+    </nav>
+  </section>
+  <section id="story-end" class="story-screen story-empty" aria-labelledby="story-end-title" hidden>
+    <div class="story-end-content">
+      <p class="story-kicker" id="story-end-chapter">第一章</p>
+      <h2 id="story-end-title">回家</h2>
+      <p id="story-end-message">第一章结束</p>
+      <button id="story-return" type="button" class="story-primary">回到照片 <span aria-hidden="true">↗</span></button>
+    </div>
+  </section>
+</main>
+  <script type="module" src="./entry.js"></script>
+</body>
+</html>
