@@ -343,20 +343,20 @@ async function prepareStoryScene(name, { signal, report }) {
   const reader = response.body.getReader();
   const chunks = [];
   let received = 0;
-  let lastReport = 0;
+  let progressTimer;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value);
       received += value.byteLength;
-      const now = performance.now();
-      if (now - lastReport >= 100) {
+      progressTimer ??= setTimeout(() => {
+        progressTimer = undefined;
         report({ phase: 'downloading', received, total });
-        lastReport = now;
-      }
+      }, 100);
     }
   } finally {
+    clearTimeout(progressTimer);
     reader.releaseLock();
   }
   report({ phase: 'preparing', received, total });
