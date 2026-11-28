@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
 import { dustMaterial, featherScene, photoMaterial, portalMaterial } from './effects.js';
 import { sound } from './sound.js';
+import { hostedUrl, takeStoryDownload } from './scene-download.js';
 import { cutMemory } from './story-effects.js';
 import { applyEnvironment, environmentMaterial } from './environment.js';
 
@@ -15,10 +16,6 @@ const splatBase = document.querySelector('meta[name="photo-room-splat-base"]')?.
 const generationBase = document.querySelector('meta[name="photo-room-api-base"]')?.content.trim()
   || (splatBase ? '' : './');
 
-function hostedUrl(path, base) {
-  const root = new URL(base.endsWith('/') ? base : base + '/', document.baseURI);
-  return new URL(path.replace(/^\/+/, ''), root).href;
-}
 const enter = $('enter');
 const back = $('back');
 const clock = new THREE.Clock();
@@ -332,35 +329,9 @@ async function loadSplat(metadata, token) {
 let nextStoryScene;
 
 async function prepareStoryScene(name, { signal, report }) {
-  report({ phase: 'connecting' });
-  const metadata = await jsonResponse(fetch('./story/' + name + '.json', { signal }));
-  if (splatBase) metadata.url = hostedUrl(metadata.url, splatBase);
-  const response = await fetch(metadata.url, { signal });
-  if (!response.ok) throw new Error('场景下载失败');
-  const contentLength = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length'));
-  const total = Number(metadata.byteLength) || contentLength || 0;
-  report({ phase: 'downloading', received: 0, total });
-  const reader = response.body.getReader();
-  const chunks = [];
-  let received = 0;
-  let progressTimer;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      received += value.byteLength;
-      progressTimer ??= setTimeout(() => {
-        progressTimer = undefined;
-        report({ phase: 'downloading', received, total });
-      }, 100);
-    }
-  } finally {
-    clearTimeout(progressTimer);
-    reader.releaseLock();
-  }
-  report({ phase: 'preparing', received, total });
-  const bytes = await new Blob(chunks).arrayBuffer();
+  const { metadata, blob } = await takeStoryDownload(name, { signal, report });
+  report({ phase: 'preparing' });
+  const bytes = await blob.arrayBuffer();
   signal?.throwIfAborted();
   const prepared = await prepareSplat(metadata, bytes);
   report({ phase: 'ready' });

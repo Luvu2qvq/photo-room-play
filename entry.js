@@ -45,6 +45,14 @@ if (mode === 'memory') {
     const start = document.querySelector('#menu-start');
     let entering = false;
     roomReady.then((room) => room?.showHome());
+    const warm = () => {
+      if (entering || !document.querySelector('meta[name="photo-room-splat-base"]')) return;
+      import('./scene-download.js').then(({ warmStreetDownload }) => {
+        if (!entering) warmStreetDownload();
+      }).catch(() => {});
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 800 });
+    else setTimeout(warm, 350);
     start.addEventListener('click', async (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
       event.preventDefault();
