@@ -264,3 +264,13 @@ body.story-mode{background:#000}
   .album-photo:not(.memory-empty){transition:none}
   .album-photo:not(:disabled):is(:focus-visible,:hover){transform:none}
 }
+
+.story-load-card{width:min(420px,calc(100% - 52px));text-align:left}
+.story-load-card h2{margin:0 0 23px;font-size:clamp(27px,5vw,42px);color:var(--story-ink)}
+.story-load-card progress{display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;accent-color:var(--story-gold);background:#32271e}
+.story-load-card progress::-webkit-progress-bar{background:#32271e}
+.story-load-card progress::-webkit-progress-value{background:var(--story-gold)}
+.story-load-detail{display:flex;justify-content:space-between;gap:16px;margin-top:11px;font-size:14px;letter-spacing:.04em;color:var(--story-muted)}
+.story-load-detail p{margin:0}
+#story-load-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+#story-load-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;letter-spacing:normal}

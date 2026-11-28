@@ -89,7 +89,10 @@ export async function transitionPhoto(image, prepare) {
       if (motion) image.style.opacity = String(1 - smooth(clamp(t / .32)));
       paintFrame(smooth(t), outgoing, t, false);
     });
-    await Promise.all([prepare(), new Promise((resolve) => setTimeout(resolve, 330))]);
+    canvas.hidden = true;
+    await prepare();
+    paintFrame(1, incoming, 0, true);
+    canvas.hidden = false;
     sound.cue('gather');
     await animate(motion ? 1280 : 420,
       (t) => paintFrame(1 - smooth(clamp((t - .69) / .31)), incoming, t, true));

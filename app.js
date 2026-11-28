@@ -331,15 +331,39 @@ async function loadSplat(metadata, token) {
 
 let nextStoryScene;
 
-async function prepareStoryScene(name, signal) {
+async function prepareStoryScene(name, { signal, report }) {
+  report({ phase: 'connecting' });
   const metadata = await jsonResponse(fetch('./story/' + name + '.json', { signal }));
   if (splatBase) metadata.url = hostedUrl(metadata.url, splatBase);
-  if (!signal) return prepareSplat(metadata);
   const response = await fetch(metadata.url, { signal });
   if (!response.ok) throw new Error('场景下载失败');
-  const bytes = await response.arrayBuffer();
-  signal.throwIfAborted();
-  return prepareSplat(metadata, bytes);
+  const total = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length')) || 0;
+  report({ phase: 'downloading', received: 0, total });
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  let lastReport = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      const now = performance.now();
+      if (now - lastReport >= 100) {
+        report({ phase: 'downloading', received, total });
+        lastReport = now;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  report({ phase: 'preparing', received, total });
+  const bytes = await new Blob(chunks).arrayBuffer();
+  signal?.throwIfAborted();
+  const prepared = await prepareSplat(metadata, bytes);
+  report({ phase: 'ready' });
+  return prepared;
 }
 
 export function preloadStoryScene(name) {
@@ -349,18 +373,29 @@ export function preloadStoryScene(name) {
     nextStoryScene.result.then(({ mesh }) => mesh.dispose(), () => {});
   }
   const controller = new AbortController();
-  const result = prepareStoryScene(name, controller.signal);
-  result.catch(() => {});
-  nextStoryScene = { name, controller, result };
+  const queued = { name, controller };
+  queued.result = prepareStoryScene(name, {
+    signal: controller.signal,
+    report(progress) {
+      queued.progress = progress;
+      queued.listener?.(progress);
+    },
+  });
+  queued.result.catch(() => {});
+  nextStoryScene = queued;
 }
 
 export async function openStoryScene(name, image, callbacks) {
   const token = ++operation;
   const queued = nextStoryScene?.name === name ? nextStoryScene : null;
-  if (queued) nextStoryScene = undefined;
-  const prepared = queued
-    ? await queued.result.catch(() => prepareStoryScene(name))
-    : await prepareStoryScene(name);
+  const report = callbacks.onLoadProgress ?? (() => {});
+  if (queued) {
+    nextStoryScene = undefined;
+    queued.listener = report;
+    report(queued.progress);
+  }
+  const load = () => prepareStoryScene(name, { report });
+  const prepared = queued ? await queued.result.catch(load) : await load();
   photoImage = image;
   if (!activateSplat(prepared, token)) return;
 

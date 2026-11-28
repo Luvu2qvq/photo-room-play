@@ -105,7 +105,20 @@
       <p id="story-thought" role="status" aria-live="polite"></p>
     </div>
   </section>
-  <div id="story-loading" class="story-screen story-loading" role="status" hidden></div>
+  <section id="story-loading" class="story-screen story-loading" aria-labelledby="story-load-title" hidden>
+    <div class="story-load-card">
+      <h2 id="story-load-title">正在唤起记忆</h2>
+      <progress id="story-load-bar" max="100" aria-label="场景下载进度"></progress>
+      <div class="story-load-detail">
+        <p id="story-load-state" role="status">正在连接场景资源…</p>
+        <span id="story-load-amount" aria-hidden="true"></span>
+      </div>
+      <div id="story-load-actions" hidden>
+        <button id="story-load-retry" type="button" class="story-primary">重新加载</button>
+        <button id="story-load-back" type="button" class="story-secondary">返回选片</button>
+      </div>
+    </div>
+  </section>
   <canvas id="story-transition" aria-hidden="true" hidden></canvas>
   <div id="story-flash" aria-hidden="true"></div>
   <section id="story-scene-ui" aria-label="回忆中的操作" hidden>

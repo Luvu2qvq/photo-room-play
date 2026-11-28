@@ -7,6 +7,12 @@ import { cutMemory, transitionPhoto } from './story-effects.js';
 const $ = (id) => document.getElementById(id);
 const album = $('story-album');
 const loading = $('story-loading');
+const loadBar = $('story-load-bar');
+const loadState = $('story-load-state');
+const loadAmount = $('story-load-amount');
+const loadActions = $('story-load-actions');
+const loadRetry = $('story-load-retry');
+const loadBack = $('story-load-back');
 const found = $('story-found');
 const sceneUI = $('story-scene-ui');
 const thought = $('story-thought');
@@ -107,15 +113,33 @@ export function startStory(loadRenderer, showRoomAlbum = () => {}) {
     },
   });
 
-  async function open(name, image) {
+  function paintLoad({ phase = 'connecting', received = 0, total = 0 } = {}) {
+    const downloading = phase === 'downloading';
+    const preparing = phase === 'preparing' || phase === 'ready';
+    const percent = downloading && total > 0 ? Math.min(99, Math.floor(received / total * 100)) : 0;
+    const state = downloading ? '正在下载场景…' : preparing ? '正在生成画面…' : '正在连接场景资源…';
+    if (loadState.textContent !== state) loadState.textContent = state;
+    loadAmount.textContent = downloading ? (total ? percent + '%' : (received / 1e6).toFixed(1) + ' MB') : '';
+    if (downloading && total) loadBar.value = percent;
+    else loadBar.removeAttribute('value');
+  }
+
+  function showLoading() {
+    loadBar.hidden = false;
+    loadActions.hidden = true;
+    paintLoad();
+    showOnly(loading);
+  }
+
+  async function open(name, image, retry = false) {
     if (phase !== (name === 'street' ? 'album' : 'found')) return;
     phase = 'loading';
     sound.enable();
     try {
-      await transitionPhoto(image, async () => {
-        loading.textContent = '正在唤起记忆…';
-        showOnly(loading);
+      const prepare = async () => {
+        showLoading();
         await openSceneAndQueueNext(name, image, {
+          onLoadProgress: paintLoad,
           canMove: () => ['street', 'home', 'dialogue'].includes(phase),
           onNearPhoto: nearPhoto,
           onStreetProgress: streetProgress,
@@ -124,17 +148,31 @@ export function startStory(loadRenderer, showRoomAlbum = () => {}) {
         controls.hidden = true;
         pickup.hidden = true;
         showOnly(sceneUI);
-      });
+      };
+      if (retry) await prepare();
+      else await transitionPhoto(image, prepare);
       phase = name;
       sceneTone(name === 'street' ? 'street' : 'clock');
       controls.hidden = false;
       if (name === 'street') streetProgress(0);
       else playDialogue();
-    } catch (error) {
-      phase = name === 'street' ? 'album' : 'found';
-      showOnly(phase === 'album' ? album : found);
-      const status = phase === 'album' ? thought : $('story-found-status');
-      status.textContent = '回忆暂时无法打开。' + (error?.message || '请再试一次。');
+    } catch {
+      const returnPhase = name === 'street' ? 'album' : 'found';
+      loadBar.hidden = true;
+      loadAmount.textContent = '';
+      loadState.textContent = '场景暂时无法打开，请检查网络后重试。';
+      loadActions.hidden = false;
+      showOnly(loading);
+      loadRetry.onclick = () => {
+        phase = returnPhase;
+        open(name, image, true);
+      };
+      loadBack.onclick = () => {
+        phase = returnPhase;
+        showOnly(phase === 'album' ? album : found);
+        $('story-' + name).focus({ preventScroll: true });
+      };
+      loadRetry.focus({ preventScroll: true });
     }
   }
 
@@ -259,6 +297,7 @@ export function startStory(loadRenderer, showRoomAlbum = () => {}) {
     let nextLine = 0;
     await openSceneAndQueueNext(stop.scene, image, {
       canMove: () => phase === 'park',
+      onLoadProgress: index === 0 ? paintLoad : undefined,
       walkTime: stop.walkTime,
       onStoryProgress(progress, centered) {
         if (phase !== 'park') return;
@@ -286,8 +325,7 @@ export function startStory(loadRenderer, showRoomAlbum = () => {}) {
       if (index === 0) {
         const image = $('story-park').querySelector('img');
         await transitionPhoto(image, async () => {
-          loading.textContent = '正在唤起记忆…';
-          showOnly(loading);
+          showLoading();
           await loadParkStop(index, image);
         });
       } else {
