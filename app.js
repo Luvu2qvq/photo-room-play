@@ -337,7 +337,8 @@ async function prepareStoryScene(name, { signal, report }) {
   if (splatBase) metadata.url = hostedUrl(metadata.url, splatBase);
   const response = await fetch(metadata.url, { signal });
   if (!response.ok) throw new Error('场景下载失败');
-  const total = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length')) || 0;
+  const contentLength = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length'));
+  const total = Number(metadata.byteLength) || contentLength || 0;
   report({ phase: 'downloading', received: 0, total });
   const reader = response.body.getReader();
   const chunks = [];
